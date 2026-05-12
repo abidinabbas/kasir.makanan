@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ececef" id="metaTheme" />
+  <title>Menu Kasir</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("kasir-theme");
+        if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+        else document.documentElement.setAttribute("data-theme", "light");
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+  <style>
+    /* Tema manual: siang / malam (boleh override dari host) */
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --color-text-primary: #171717;
+      --color-text-secondary: #525252;
+      --color-text-tertiary: #737373;
+      --color-background-primary: #ffffff;
+      --color-background-secondary: #f5f5f5;
+      --color-background-tertiary: #fafafa;
+      --color-border-secondary: #e5e5e5;
+      --color-border-tertiary: #ebebeb;
+      --page-bg: #ebebed;
+      --accent: #0f766e;
+      --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+      --color-text-danger: #b91c1c;
+      --color-border-danger: #fecaca;
+      --border-radius-lg: 18px;
+      --border-radius-md: 12px;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --color-text-primary: #fafafa;
+      --color-text-secondary: #a3a3a3;
+      --color-text-tertiary: #737373;
+      --color-background-primary: #18181b;
+      --color-background-secondary: #27272a;
+      --color-background-tertiary: #1c1c1f;
+      --color-border-secondary: #3f3f46;
+      --color-border-tertiary: #3f3f46;
+      --page-bg: #09090b;
+      --accent: #5eead4;
+      --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+      --color-text-danger: #fca5a5;
+      --color-border-danger: #7f1d1d;
+      --border-radius-lg: 18px;
+      --border-radius-md: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans", sans-serif;
+      background: var(--page-bg);
+      color: var(--color-text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: clamp(16px, 4vw, 28px);
+      padding-bottom: max(clamp(16px, 4vw, 28px), env(safe-area-inset-bottom));
+    }
+
+    .top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    h1 {
+      font-size: clamp(1.35rem, 4.5vw, 1.6rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--color-text-primary);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h1 .ico { flex-shrink: 0; opacity: 0.88; }
+
+    .datetime {
+      font-size: 0.8125rem;
+      color: var(--color-text-tertiary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .theme-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px 6px 6px;
+      min-height: 44px;
+      border-radius: 999px;
+      border: 1px solid var(--color-border-secondary);
+      background: var(--color-background-primary);
+      color: var(--color-text-secondary);
+      font: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--accent);
+      color: var(--color-text-primary);
+      background: var(--color-background-secondary);
+    }
+
+    .theme-btn:active { transform: scale(0.97); }
+
+    /* Ikon siang/malam: crossfade (tanpa rotateY — lebih konsisten di semua browser) */
+    .theme-ico-wrap {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--color-background-tertiary);
+      border: 1px solid var(--color-border-tertiary);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .theme-ico-stage {
+      position: relative;
+      width: 22px;
+      height: 22px;
+    }
+
+    .theme-sym {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      transition: opacity 0.28s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .theme-sym svg {
+      width: 22px;
+      height: 22px;
+      display: block;
+    }
+
+    .theme-sym--sun {
+      color: var(--accent);
+    }
+
+    .theme-sym--sun svg {
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Malam: ikon bulan beda bentuk & warna (tidak pakai warna aksen yang sama dengan matahari) */
+    .theme-sym--moon {
+      color: #6366f1;
+    }
+
+    .theme-sym--moon svg {
+      fill: currentColor;
+      stroke: none;
+    }
+
+    html[data-theme="light"] #themeBtn .theme-sym--sun {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    html[data-theme="light"] #themeBtn .theme-sym--moon {
+      opacity: 0;
+      transform: scale(0.82) rotate(-18deg);
+      pointer-events: none;
+    }
+
+    html[data-theme="dark"] #themeBtn .theme-sym--moon {
+      opacity: 1;
+      transform: scale(1);
+      color: #fde68a;
+    }
+
+    html[data-theme="dark"] #themeBtn .theme-sym--sun {
+      opacity: 0;
+      transform: scale(0.82) rotate(18deg);
+      pointer-events: none;
+    }
+
+    .theme-label {
+      min-width: 3.25rem;
+      text-align: left;
+    }
+
+    .section-h {
+      font-size: 0.6875rem;
+      font-weight: 600;
+      color: var(--color-text-tertiary);
+      letter-spacing: 0.04em;
+      margin: 1.35rem 0 0.65rem;
+    }
+
+    .menu-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: clamp(8px, 2vw, 12px);
+    }
+
+    @media (min-width: 560px) {
+      .menu-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .row {
+      container-type: inline-size;
+      container-name: menurow;
+      background: var(--color-background-primary);
+      border: 1px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-lg);
+      overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    @media (hover: hover) {
+      .row:hover {
+        border-color: color-mix(in srgb, var(--accent) 28%, var(--color-border-secondary));
+        box-shadow: 0 10px 40px color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+      }
+    }
+
+    .row.row-updated {
+      animation: rowPulse 0.45s ease;
+    }
+
+    @keyframes rowPulse {
+      0% { box-shadow: 0 0 0 0 var(--accent-soft); }
+      100% { box-shadow: 0 0 0 12px transparent; }
+    }
+
+    .row-main {
+      display: grid;
+      align-items: center;
+      gap: 10px 8px;
+      padding: 14px 16px;
+      grid-template-columns: 1fr auto;
+      grid-template-areas:
+        "info qty"
+        "total total";
+    }
+
+    .row-info {
+      grid-area: info;
+      min-width: 0;
+    }
+
+    .qty-ctrl {
+      grid-area: qty;
+      justify-self: end;
+    }
+
+    .row-total {
+      grid-area: total;
+      text-align: right;
+    }
+
+    @container menurow (min-width: 380px) {
+      .row-main {
+        grid-template-columns: 1fr auto auto;
+        grid-template-areas: "info qty total";
+      }
+      .row-total {
+        text-align: right;
+      }
+    }
+
+    .row-name {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--color-text-primary);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-price {
+      font-size: 0.75rem;
+      color: var(--color-text-secondary);
+      margin-top: 2px;
+    }
+
+    .qty-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--color-background-secondary);
+      border: 1px solid var(--color-border-tertiary);
+      flex-shrink: 0;
+    }
+
+    .qbtn {
+      width: 36px;
+      height: 36px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      cursor: pointer;
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--color-text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+
+    .qbtn:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .qbtn:active { transform: scale(0.9); }
+
+    .qnum {
+      font-size: 0.875rem;
+      font-weight: 700;
+      min-width: 1.5rem;
+      text-align: center;
+      color: var(--color-text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .qnum.bump {
+      animation: numBump 0.26s ease;
+    }
+
+    @keyframes numBump {
+      45% { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+
+    .row-total {
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 4.25rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .addons {
+      border-top: 1px solid var(--color-border-tertiary);
+      background: var(--color-background-tertiary);
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      animation: fadeUp 0.3s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .addon-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .addon-check {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .addon-label {
+      font-size: 0.8125rem;
+      color: var(--color-text-secondary);
+      flex: 1;
+      min-width: min(100%, 100px);
+      cursor: pointer;
+      line-height: 1.35;
+    }
+
+    .addon-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+      padding: 2px;
+      border-radius: 999px;
+      background: var(--color-background-primary);
+      border: 1px solid var(--color-border-tertiary);
+    }
+
+    .aqbtn {
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--color-text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+
+    .aqbtn:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .aqbtn:active { transform: scale(0.9); }
+
+    .aqnum {
+      font-size: 0.75rem;
+      font-weight: 700;
+      min-width: 14px;
+      text-align: center;
+      color: var(--color-text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .addon-price {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--color-text-primary);
+      min-width: 3.25rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .panel {
+      margin-top: 1.5rem;
+      background: var(--color-background-primary);
+      border: 1px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-lg);
+      padding: 16px 18px;
+    }
+
+    .panel + .panel { margin-top: 12px; }
+
+    .panel-h {
+      font-size: 0.6875rem;
+      font-weight: 600;
+      color: var(--color-text-tertiary);
+      letter-spacing: 0.04em;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sum-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.8125rem;
+      color: var(--color-text-secondary);
+      margin-bottom: 6px;
+      gap: 10px;
+    }
+
+    .sum-row span:first-child { flex: 1; min-width: 0; }
+    .sum-row span:last-child {
+      flex-shrink: 0;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sum-meta {
+      padding-top: 8px;
+      margin-top: 4px;
+      border-top: 1px solid var(--color-border-tertiary);
+      font-size: 0.8125rem;
+    }
+
+    .sum-row.total {
+      margin: 0;
+      padding-top: 12px;
+      margin-top: 8px;
+      border-top: 1px solid var(--color-border-secondary);
+      font-size: 1.0625rem;
+      font-weight: 800;
+      color: var(--color-text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .sum-row.total span:last-child {
+      color: var(--accent);
+    }
+
+    .story-content {
+      font-size: 0.8125rem;
+      color: var(--color-text-secondary);
+      line-height: 1.55;
+    }
+
+    .struk-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    /* Satu baris waktu — ringkas, tetap jelas */
+    .struk-when {
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--color-text-primary);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.015em;
+      line-height: 1.45;
+      padding-bottom: 14px;
+      margin-bottom: 2px;
+      border-bottom: 1px solid var(--color-border-tertiary);
+    }
+
+    .struk-when-dot {
+      margin: 0 0.4em;
+      color: var(--color-text-tertiary);
+      font-weight: 400;
+    }
+
+    .struk-ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .struk-li {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--color-border-tertiary);
+    }
+
+    .struk-li:last-of-type {
+      border-bottom: none;
+    }
+
+    .struk-li-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px 12px;
+    }
+
+    .struk-li-name {
+      font-weight: 600;
+      font-size: 0.8125rem;
+      color: var(--color-text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .struk-li-qty {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--color-text-tertiary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .struk-li-addon {
+      font-size: 0.75rem;
+      color: var(--color-text-secondary);
+      line-height: 1.4;
+    }
+
+    .struk-total {
+      display: flex;
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 14px;
+      padding-top: 14px;
+      margin-top: 4px;
+      border-top: 1px solid var(--color-border-secondary);
+    }
+
+    .struk-total-lbl {
+      font-size: 0.6875rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--color-text-tertiary);
+    }
+
+    .struk-sum {
+      font-size: 1.0625rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .reset-btn {
+      width: 100%;
+      margin-top: 14px;
+      padding: 13px 16px;
+      border-radius: var(--border-radius-md);
+      border: 1px solid var(--color-border-secondary);
+      background: var(--color-background-primary);
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--color-text-secondary);
+      transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .reset-btn:hover {
+      color: var(--color-text-danger);
+      border-color: var(--color-border-danger);
+      background: color-mix(in srgb, var(--color-text-danger) 5%, var(--color-background-primary));
+    }
+
+    .reset-btn:active { transform: scale(0.98); }
+
+    .hist-hint {
+      font-size: 0.75rem;
+      color: var(--color-text-tertiary);
+      line-height: 1.45;
+      margin: 0 0 12px;
+    }
+
+    .hist-hint code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.92em;
+      color: var(--color-text-secondary);
+    }
+
+    .hist-sync-meta {
+      font-size: 0.6875rem;
+      color: var(--color-text-secondary);
+      line-height: 1.45;
+      margin: -6px 0 12px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--color-background-secondary);
+      border: 1px solid var(--color-border-tertiary);
+      word-break: break-all;
+    }
+
+    /* Panel riwayat: header + hint tetap; hanya blok daftar yang scroll */
+    .panel--hist {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      min-height: 0;
+    }
+
+    .panel--hist .hist-hint {
+      flex-shrink: 0;
+    }
+
+    .panel--hist .hist-actions {
+      flex-shrink: 0;
+      margin-top: 12px;
+    }
+
+    .hist-scroll {
+      min-height: 0;
+      max-height: min(52vh, 420px);
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      padding-right: 6px;
+      margin-right: -4px;
+      scrollbar-gutter: stable;
+    }
+
+    .hist-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .hist-empty {
+      font-size: 0.8125rem;
+      color: var(--color-text-tertiary);
+      padding: 10px 0;
+      text-align: center;
+    }
+
+    .hist-card {
+      border: 1px solid var(--color-border-tertiary);
+      border-radius: 12px;
+      background: var(--color-background-tertiary);
+      overflow: hidden;
+    }
+
+    .hist-card > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      font-size: 0.8125rem;
+      user-select: none;
+    }
+
+    .hist-card > summary::-webkit-details-marker { display: none; }
+
+    .hist-card > summary::after {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-right: 2px solid var(--color-text-tertiary);
+      border-bottom: 2px solid var(--color-text-tertiary);
+      transform: rotate(45deg);
+      flex-shrink: 0;
+      margin-top: -4px;
+      transition: transform 0.2s ease;
+    }
+
+    .hist-card[open] > summary::after {
+      transform: rotate(225deg);
+      margin-top: 2px;
+    }
+
+    .hist-card-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      text-align: left;
+    }
+
+    .hist-card-date {
+      font-weight: 600;
+      color: var(--color-text-primary);
+      font-size: 0.8125rem;
+    }
+
+    .hist-card-time {
+      font-size: 0.6875rem;
+      color: var(--color-text-tertiary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hist-card-sum {
+      font-weight: 800;
+      color: var(--accent);
+      font-size: 0.875rem;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hist-card-body {
+      padding: 0 12px 12px;
+      border-top: 1px solid var(--color-border-tertiary);
+    }
+
+    .hist-card-body .struk-stack {
+      margin-top: 10px;
+    }
+
+    .hist-card-del {
+      margin-top: 10px;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--color-border-secondary);
+      background: var(--color-background-primary);
+      font: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--color-text-danger);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hist-card-del:hover {
+      background: color-mix(in srgb, var(--color-text-danger) 6%, var(--color-background-primary));
+    }
+
+    .hist-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hist-save-btn {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: var(--border-radius-md);
+      border: 1px solid var(--color-border-secondary);
+      background: var(--color-background-secondary);
+      font: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--color-text-primary);
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+    }
+
+    .hist-save-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .hist-save-btn:active { transform: scale(0.98); }
+
+    .hist-save-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .hist-clear-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: var(--border-radius-md);
+      border: 1px dashed var(--color-border-secondary);
+      background: transparent;
+      font: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--color-text-tertiary);
+      cursor: pointer;
+    }
+
+    .hist-clear-btn:hover {
+      color: var(--color-text-danger);
+      border-color: var(--color-border-danger);
+    }
+
+    .ico svg {
+      display: block;
+      width: 1.15em;
+      height: 1.15em;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">
+        <h1>
+          <span class="ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+          </span>
+          Kasir
+        </h1>
+        <div class="datetime" id="dtEl"></div>
+      </div>
+      <button type="button" class="theme-btn" id="themeBtn" aria-pressed="false" title="Ganti mode tampilan">
+        <span class="theme-ico-wrap" aria-hidden="true">
+          <span class="theme-ico-stage">
+            <span class="theme-sym theme-sym--sun">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            </span>
+            <span class="theme-sym theme-sym--moon">
+              <!-- Bulan sabit — beda jelas dari matahari -->
+              <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3a7.002 7.002 0 009.79 9.79z"/></svg>
+            </span>
+          </span>
+        </span>
+        <span class="theme-label">Siang</span>
+      </button>
+    </div>
+
+    <div class="section-h">Menu</div>
+    <div class="menu-list" id="menuList"></div>
+
+    <div class="panel" aria-labelledby="sum-h">
+      <div class="panel-h" id="sum-h">
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+        </span>
+        Ringkasan
+      </div>
+      <div id="summaryEl"></div>
+    </div>
+
+    <div class="panel" aria-labelledby="story-h">
+      <div class="panel-h" id="story-h">
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        </span>
+        Struk
+      </div>
+      <div class="story-content" id="storyEl">Belum ada pesanan.</div>
+    </div>
+
+    <div class="panel panel--hist" aria-labelledby="hist-h">
+      <div class="panel-h" id="hist-h">
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </span>
+        Riwayat struk
+      </div>
+      <p class="hist-hint">Otomatis tercatat saat <strong>Reset</strong> jika masih ada pesanan; Anda juga bisa simpan manual. Saat halaman dibuka, riwayat dimuat dari browser ini. Untuk isi yang sama di HP, laptop, dan lainnya, aktifkan sinkron cloud di skrip (lihat komentar <code>FIREBASE_SYNC_ROOT</code>) lalu pakai tautan yang sama—termasuk bagian <code>?ruang=…</code> di alamat.</p>
+      <p class="hist-sync-meta" id="histSyncMeta" hidden></p>
+      <div class="hist-scroll">
+        <div id="historyEl" class="hist-list"></div>
+      </div>
+      <div class="hist-actions">
+        <button type="button" class="hist-save-btn" id="saveHistoryBtn">Simpan ke riwayat</button>
+        <button type="button" class="hist-clear-btn" id="clearHistoryBtn">Kosongkan semua riwayat</button>
+      </div>
+    </div>
+
+    <button type="button" class="reset-btn" onclick="resetAll()">
+      <span class="ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+      </span>
+      Reset
+    </button>
+  </div>
+
+  <script>
+    const THEME_KEY = "kasir-theme";
+
+    function applyTheme(theme) {
+      var root = document.documentElement;
+      root.setAttribute("data-theme", theme);
+      try {
+        localStorage.setItem(THEME_KEY, theme);
+      } catch (e) {}
+      var meta = document.getElementById("metaTheme");
+      if (meta) {
+        meta.setAttribute("content", theme === "dark" ? "#09090b" : "#ececef");
+      }
+      var btn = document.getElementById("themeBtn");
+      if (btn) {
+        var isDark = theme === "dark";
+        btn.setAttribute("aria-pressed", isDark ? "true" : "false");
+        btn.setAttribute("title", isDark ? "Beralih ke mode siang" : "Beralih ke mode malam");
+        var label = btn.querySelector(".theme-label");
+        if (label) label.textContent = isDark ? "Malam" : "Siang";
+      }
+    }
+
+    (function initThemeToggle() {
+      var btn = document.getElementById("themeBtn");
+      if (!btn) return;
+      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+      btn.addEventListener("click", function () {
+        var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+      });
+    })();
+
+    const MENU = [
+      { id: 0, name: "Ayam Penyet", price: 12000, qty: 0, addons: [
+        { id: "nasi", label: "+ Nasi", price: 5000, qty: 0, checked: false },
+        { id: "telur", label: "+ Telur", price: 3000, qty: 0, checked: false },
+      ]},
+      { id: 1, name: "Nasi Goreng", price: 10000, qty: 0, addons: [
+        { id: "nasi", label: "+ Nasi", price: 5000, qty: 0, checked: false },
+        { id: "telur", label: "+ Telur", price: 3000, qty: 0, checked: false },
+      ]},
+      { id: 2, name: "Mie Kuah", price: 10000, qty: 0, addons: [
+        { id: "nasi", label: "+ Nasi", price: 5000, qty: 0, checked: false },
+        { id: "telur", label: "+ Telur", price: 3000, qty: 0, checked: false },
+      ]},
+      { id: 3, name: "Mie Goreng", price: 10000, qty: 0, addons: [
+        { id: "nasi", label: "+ Nasi", price: 5000, qty: 0, checked: false },
+        { id: "telur", label: "+ Telur", price: 3000, qty: 0, checked: false },
+      ]},
+    ];
+
+    const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+    const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+    /**
+     * Sinkron riwayat antar perangkat (HP, laptop, …): isi URL root Firebase Realtime Database
+     * TANPA ".json" di akhir. Contoh:
+     *   https://PROYEK-default-rtdb.asia-southeast1.firebasedatabase.app/kasir
+     * Di Console Firebase → Realtime Database → Rules (hanya untuk lingkungan terpercaya), mis.:
+     *   { "rules": { "kasir": { "$ruang": { ".read": true, ".write": true } } } }
+     * Biarkan "" = hanya localStorage di browser itu saja (tidak otomatis antar perangkat).
+     */
+    const FIREBASE_SYNC_ROOT = "";
+
+    const SYNC_ROOM_STORAGE = "kasir-sync-room-id";
+    const HISTORY_KEY = "kasir-struk-history-v1";
+    const HISTORY_MAX = 80;
+
+    let remotePushTimer = null;
+
+    function normalizeRoomId(str) {
+      return String(str || "")
+        .trim()
+        .replace(/[/.#$\[\]]/g, "-")
+        .slice(0, 80) || "default";
+    }
+
+    function getSyncRoom() {
+      let fromUrl = null;
+      try {
+        fromUrl = new URLSearchParams(location.search).get("ruang");
+      } catch (e) {}
+      if (fromUrl && fromUrl.trim()) {
+        const r = normalizeRoomId(fromUrl);
+        try {
+          localStorage.setItem(SYNC_ROOM_STORAGE, r);
+        } catch (e) {}
+        return r;
+      }
+      try {
+        let r = localStorage.getItem(SYNC_ROOM_STORAGE);
+        if (!r) {
+          r = "w-" + (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "").slice(0, 12) : String(Date.now()) + Math.random().toString(16).slice(2, 8));
+          localStorage.setItem(SYNC_ROOM_STORAGE, r);
+        }
+        return normalizeRoomId(r);
+      } catch (e) {
+        return "w-local";
+      }
+    }
+
+    function ensureSyncRoomInUrl() {
+      if (!String(FIREBASE_SYNC_ROOT).trim()) return;
+      try {
+        const url = new URL(location.href);
+        if (!url.searchParams.get("ruang")) {
+          url.searchParams.set("ruang", getSyncRoom());
+          history.replaceState({}, "", url.toString());
+        }
+      } catch (e) {}
+    }
+
+    function remoteHistUrl() {
+      const root = String(FIREBASE_SYNC_ROOT).trim().replace(/\/+$/, "").replace(/\.json$/i, "");
+      if (!root) return null;
+      const room = encodeURIComponent(getSyncRoom());
+      return root + "/" + room + ".json";
+    }
+
+    function mergeHistoryLists(a, b) {
+      const map = new Map();
+      for (const arr of [a || [], b || []]) {
+        if (!Array.isArray(arr)) continue;
+        for (const e of arr) {
+          if (!e || typeof e.id !== "number") continue;
+          const prev = map.get(e.id);
+          if (!prev) map.set(e.id, e);
+          else {
+            const tNew = new Date(e.iso).getTime();
+            const tOld = new Date(prev.iso).getTime();
+            if (tNew >= tOld) map.set(e.id, e);
+          }
+        }
+      }
+      return Array.from(map.values())
+        .sort((x, y) => new Date(y.iso) - new Date(x.iso))
+        .slice(0, HISTORY_MAX);
+    }
+
+    async function fetchRemoteHistory() {
+      const url = remoteHistUrl();
+      if (!url) return [];
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return [];
+        const j = await res.json();
+        return Array.isArray(j) ? j : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function flushRemotePush() {
+      const url = remoteHistUrl();
+      if (!url) return;
+      clearTimeout(remotePushTimer);
+      remotePushTimer = null;
+      let body = [];
+      try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        body = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(body)) body = [];
+      } catch (e) {
+        body = [];
+      }
+      try {
+        await fetch(url, {
+          method: "PUT",
+          body: JSON.stringify(body),
+          headers: { "Content-Type": "application/json" },
+        });
+      } catch (e) {}
+    }
+
+    function scheduleRemotePush() {
+      if (!remoteHistUrl()) return;
+      clearTimeout(remotePushTimer);
+      remotePushTimer = setTimeout(function () {
+        flushRemotePush();
+      }, 650);
+    }
+
+    async function syncPullMergeOnLoad() {
+      if (!remoteHistUrl()) return;
+      const remote = await fetchRemoteHistory();
+      let local = [];
+      try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        const p = raw ? JSON.parse(raw) : [];
+        local = Array.isArray(p) ? p : [];
+      } catch (e) {
+        local = [];
+      }
+      const merged = mergeHistoryLists(local, remote);
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(merged));
+      } catch (e) {}
+      await flushRemotePush();
+    }
+
+    function updateHistSyncMeta() {
+      const el = document.getElementById("histSyncMeta");
+      if (!el) return;
+      if (!String(FIREBASE_SYNC_ROOT).trim()) {
+        el.hidden = true;
+        return;
+      }
+      el.hidden = false;
+      const u = location.href.split("#")[0];
+      el.textContent = "Sinkron cloud aktif. Buka tautan yang sama di perangkat lain (perhatikan ?ruang= di alamat): " + u;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function readHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        if (!raw) return [];
+        const p = JSON.parse(raw);
+        return Array.isArray(p) ? p : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function writeHistory(arr) {
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(arr));
+      } catch (e) {}
+      scheduleRemotePush();
+    }
+
+    function buildHistoryEntry() {
+      const ordered = MENU.filter((m) => m.qty > 0);
+      if (!ordered.length) return null;
+      const now = new Date();
+      return {
+        id: now.getTime(),
+        iso: now.toISOString(),
+        items: ordered.map((m) => ({
+          name: m.name,
+          qty: m.qty,
+          price: m.price,
+          addons: m.addons
+            .filter((ad) => ad.checked && ad.qty > 0)
+            .map((ad) => ({ label: ad.label, qty: ad.qty, price: ad.price })),
+        })),
+        totalItem: ordered.reduce((a, m) => a + m.qty, 0),
+        totalHarga: MENU.reduce((a, m) => a + rowTotal(m), 0),
+      };
+    }
+
+    function historyEntryBodyHtml(entry) {
+      const d = new Date(entry.iso);
+      const dateLong = `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+      const time = d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      const itemsHtml = entry.items.map((m) => {
+        const addonLines = (m.addons || []).map((ad) => {
+          const short = String(ad.label).replace(/^\+\s*/, "");
+          return `${escapeHtml(short)} ×${ad.qty}`;
+        });
+        const addonHtml = addonLines.length
+          ? `<div class="struk-li-addon">Tambahan: ${addonLines.join(" · ")}</div>`
+          : "";
+        return `<li class="struk-li"><div class="struk-li-top"><span class="struk-li-name">${escapeHtml(m.name)}</span><span class="struk-li-qty">× ${m.qty}</span></div>${addonHtml}</li>`;
+      }).join("");
+      return (
+        `<div class="struk-stack">` +
+        `<div class="struk-when">${escapeHtml(dateLong)}<span class="struk-when-dot" aria-hidden="true">·</span>${escapeHtml(time)} WIB</div>` +
+        `<ul class="struk-ul" aria-label="Rincian pesanan, ${entry.totalItem} item">${itemsHtml}</ul>` +
+        `<div class="struk-total"><span class="struk-total-lbl">Total</span><span class="struk-sum">${fmt(entry.totalHarga)}</span></div>` +
+        `</div>`
+      );
+    }
+
+    function pushHistory(entry) {
+      let list = readHistory();
+      list.unshift(entry);
+      if (list.length > HISTORY_MAX) list = list.slice(0, HISTORY_MAX);
+      writeHistory(list);
+      renderHistory();
+    }
+
+    function deleteHistoryEntry(id) {
+      writeHistory(readHistory().filter((e) => e.id !== id));
+      renderHistory();
+    }
+
+    function clearAllHistory() {
+      if (!confirm(String(FIREBASE_SYNC_ROOT).trim()
+        ? "Hapus semua riwayat di perangkat ini dan di cloud (sinkron)?"
+        : "Hapus semua riwayat di perangkat ini?")) return;
+      writeHistory([]);
+      clearTimeout(remotePushTimer);
+      remotePushTimer = null;
+      void flushRemotePush();
+      renderHistory();
+    }
+
+    function formatHistoryCardSummary(entry) {
+      const d = new Date(entry.iso);
+      const dateShort = `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+      const time = d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      return {
+        dateLine: `${DAYS[d.getDay()]}, ${dateShort}`,
+        timeLine: `${time} · ${entry.totalItem} item`,
+      };
+    }
+
+    function renderHistory() {
+      const el = document.getElementById("historyEl");
+      if (!el) return;
+      const list = readHistory();
+      if (!list.length) {
+        el.innerHTML = '<p class="hist-empty">Belum ada riwayat tersimpan.</p>';
+        return;
+      }
+      el.innerHTML = list
+        .map((entry) => {
+          const { dateLine, timeLine } = formatHistoryCardSummary(entry);
+          const bid = Number(entry.id);
+          const body = historyEntryBodyHtml(entry);
+          return (
+            `<details class="hist-card">` +
+            `<summary><div class="hist-card-meta"><span class="hist-card-date">${escapeHtml(dateLine)}</span>` +
+            `<span class="hist-card-time">${escapeHtml(timeLine)}</span></div>` +
+            `<span class="hist-card-sum">${fmt(entry.totalHarga)}</span></summary>` +
+            `<div class="hist-card-body">${body}` +
+            `<button type="button" class="hist-card-del" onclick="deleteHistoryEntry(${bid})">Hapus entri ini</button></div>` +
+            `</details>`
+          );
+        })
+        .join("");
+    }
+
+    function updateSaveHistoryBtn() {
+      const btn = document.getElementById("saveHistoryBtn");
+      if (!btn) return;
+      btn.disabled = !MENU.some((m) => m.qty > 0);
+    }
+
+    function saveCurrentToHistory() {
+      const entry = buildHistoryEntry();
+      if (!entry) {
+        alert("Belum ada pesanan untuk disimpan ke riwayat.");
+        return;
+      }
+      pushHistory(entry);
+    }
+
+    let flashMenuId = null;
+    let bumpMenuId = null;
+
+    function fmt(n) {
+      return "Rp " + n.toLocaleString("id-ID");
+    }
+
+    function updateDatetime() {
+      const now = new Date();
+      document.getElementById("dtEl").textContent =
+        `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()} · ` +
+        now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+    updateDatetime();
+    setInterval(updateDatetime, 1000);
+
+    function addonTotal(ad) {
+      return ad.checked ? ad.price * ad.qty : 0;
+    }
+
+    function rowTotal(m) {
+      if (m.qty === 0) return 0;
+      const addonSum = m.addons.reduce((a, ad) => a + addonTotal(ad), 0);
+      return m.price * m.qty + addonSum;
+    }
+
+    function render() {
+      document.getElementById("menuList").innerHTML = MENU.map((m) => `
+    <div class="row${flashMenuId === m.id ? " row-updated" : ""}" data-mid="${m.id}">
+      <div class="row-main">
+        <div class="row-info">
+          <div class="row-name">${m.name}</div>
+          <div class="row-price">${fmt(m.price)} / porsi</div>
+        </div>
+        <div class="qty-ctrl">
+          <button type="button" class="qbtn" onclick="changeQty(${m.id},-1)" aria-label="Kurangi">−</button>
+          <span class="qnum${bumpMenuId === m.id ? " bump" : ""}">${m.qty}</span>
+          <button type="button" class="qbtn" onclick="changeQty(${m.id},1)" aria-label="Tambah">+</button>
+        </div>
+        <div class="row-total">${m.qty > 0 ? fmt(rowTotal(m)) : "—"}</div>
+      </div>
+      ${m.qty > 0 ? `<div class="addons">${m.addons.map((ad) => `
+        <div class="addon-row">
+          <input type="checkbox" class="addon-check" id="c_${m.id}_${ad.id}" ${ad.checked ? "checked" : ""} onchange="toggleAddon(${m.id},'${ad.id}')">
+          <label class="addon-label" for="c_${m.id}_${ad.id}">${ad.label} · ${fmt(ad.price)}</label>
+          ${ad.checked ? `<div class="addon-right">
+            <button type="button" class="aqbtn" onclick="changeAddon(${m.id},'${ad.id}',-1)" aria-label="Kurangi addon">−</button>
+            <span class="aqnum">${ad.qty}</span>
+            <button type="button" class="aqbtn" onclick="changeAddon(${m.id},'${ad.id}',1)" aria-label="Tambah addon">+</button>
+            <div class="addon-price">${fmt(ad.price * ad.qty)}</div>
+          </div>` : `<div class="addon-price" style="margin-left:auto;opacity:.35">—</div>`}
+        </div>`).join("")}</div>` : ""}
+    </div>`).join("");
+
+      renderSummary();
+      renderStory();
+
+      if (bumpMenuId != null) {
+        requestAnimationFrame(() => {
+          const n = document.querySelector(`[data-mid="${bumpMenuId}"] .qnum`);
+          if (n) {
+            n.addEventListener("animationend", () => n.classList.remove("bump"), { once: true });
+          }
+        });
+      }
+      bumpMenuId = null;
+      flashMenuId = null;
+      updateSaveHistoryBtn();
+    }
+
+    function renderSummary() {
+      const totalItem = MENU.reduce((a, m) => a + m.qty, 0);
+      const totalHarga = MENU.reduce((a, m) => a + rowTotal(m), 0);
+
+      let rows = MENU.filter((m) => m.qty > 0).map((m) => {
+        let s = `<div class="sum-row"><span>${m.name} ×${m.qty}</span><span>${fmt(m.price * m.qty)}</span></div>`;
+        m.addons.filter((ad) => ad.checked && ad.qty > 0).forEach((ad) => {
+          s += `<div class="sum-row" style="padding-left:8px;font-size:0.75rem;opacity:.92"><span>↳ ${ad.label.replace("+ ", "")} ×${ad.qty}</span><span>${fmt(ad.price * ad.qty)}</span></div>`;
+        });
+        return s;
+      }).join("");
+
+      if (!rows) rows = '<div class="sum-row"><span>Belum ada pesanan</span><span>—</span></div>';
+
+      document.getElementById("summaryEl").innerHTML = rows
+        + '<div class="sum-row sum-meta"><span>Item</span><span>' + totalItem + "</span></div>"
+        + '<div class="sum-row total"><span>Total</span><span>' + fmt(totalHarga) + "</span></div>";
+    }
+
+    function renderStory() {
+      const now = new Date();
+      const ordered = MENU.filter((m) => m.qty > 0);
+      if (!ordered.length) {
+        document.getElementById("storyEl").textContent = "Belum ada pesanan.";
+        return;
+      }
+
+      const totalItem = ordered.reduce((a, m) => a + m.qty, 0);
+      const totalHarga = MENU.reduce((a, m) => a + rowTotal(m), 0);
+      const time = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      const dateLong = `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+
+      const itemsHtml = ordered.map((m) => {
+        const addonLines = m.addons.filter((ad) => ad.checked && ad.qty > 0).map((ad) => {
+          const short = ad.label.replace(/^\+\s*/, "");
+          return `${short} ×${ad.qty}`;
+        });
+        const addonHtml = addonLines.length
+          ? `<div class="struk-li-addon">Tambahan: ${addonLines.join(" · ")}</div>`
+          : "";
+        return `<li class="struk-li"><div class="struk-li-top"><span class="struk-li-name">${m.name}</span><span class="struk-li-qty">× ${m.qty}</span></div>${addonHtml}</li>`;
+      }).join("");
+
+      document.getElementById("storyEl").innerHTML =
+        `<div class="struk-stack">` +
+        `<div class="struk-when">${dateLong}<span class="struk-when-dot" aria-hidden="true">·</span>${time} WIB</div>` +
+        `<ul class="struk-ul" aria-label="Rincian pesanan, ${totalItem} item">${itemsHtml}</ul>` +
+        `<div class="struk-total"><span class="struk-total-lbl">Total</span><span class="struk-sum">${fmt(totalHarga)}</span></div>` +
+        `</div>`;
+    }
+
+    function changeQty(id, d) {
+      MENU[id].qty = Math.max(0, MENU[id].qty + d);
+      if (MENU[id].qty === 0) MENU[id].addons.forEach((ad) => { ad.checked = false; ad.qty = 0; });
+      flashMenuId = id;
+      bumpMenuId = id;
+      render();
+    }
+
+    function toggleAddon(mid, aid) {
+      const ad = MENU[mid].addons.find((a) => a.id === aid);
+      ad.checked = !ad.checked;
+      if (ad.checked && ad.qty === 0) ad.qty = 1;
+      if (!ad.checked) ad.qty = 0;
+      flashMenuId = mid;
+      render();
+    }
+
+    function changeAddon(mid, aid, d) {
+      const ad = MENU[mid].addons.find((a) => a.id === aid);
+      ad.qty = Math.max(1, ad.qty + d);
+      flashMenuId = mid;
+      render();
+    }
+
+    function resetAll() {
+      const entry = buildHistoryEntry();
+      if (entry) pushHistory(entry);
+      MENU.forEach((m) => { m.qty = 0; m.addons.forEach((ad) => { ad.checked = false; ad.qty = 0; }); });
+      render();
+    }
+
+    document.getElementById("saveHistoryBtn").addEventListener("click", saveCurrentToHistory);
+    document.getElementById("clearHistoryBtn").addEventListener("click", clearAllHistory);
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState !== "visible" || !remoteHistUrl()) return;
+      void (async function () {
+        await syncPullMergeOnLoad();
+        renderHistory();
+      })();
+    });
+
+    (async function bootHistoryAndUi() {
+      ensureSyncRoomInUrl();
+      await syncPullMergeOnLoad();
+      updateHistSyncMeta();
+      renderHistory();
+      render();
+    })();
+  </script>
+</body>
+</html>
